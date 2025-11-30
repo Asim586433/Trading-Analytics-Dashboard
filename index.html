@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Analytics Dashboard</title>
+    <style>
+        :root {
+            --primary: #2962ff;
+            --primary-dark: #0039cb;
+            --secondary: #00c853;
+            --danger: #ff1744;
+            --warning: #ffab00;
+            --light-bg: #f5f7fa;
+            --dark-text: #263238;
+            --light-text: #78909c;
+            --border: #e0e0e0;
+            --card-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--light-bg);
+            color: var(--dark-text);
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        
+        .risk-selector {
+            display: flex;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+        }
+        
+        .risk-option {
+            padding: 10px 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        
+        .risk-option.active {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .date-range {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: var(--card-shadow);
+        }
+        
+        .date-range input {
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 14px;
+        }
+        
+        .date-range button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 15px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .date-range button:hover {
+            background: var(--primary-dark);
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: var(--card-shadow);
+        }
+        
+        .card h3 {
+            margin-bottom: 15px;
+            color: var(--light-text);
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .stat-card {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            color: var(--light-text);
+            font-size: 14px;
+        }
+        
+        .positive {
+            color: var(--secondary);
+        }
+        
+        .negative {
+            color: var(--danger);
+        }
+        
+        .chart-container {
+            height: 300px;
+            position: relative;
+        }
+        
+        .performance-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .performance-table th, .performance-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .performance-table th {
+            color: var(--light-text);
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+            font-size: 18px;
+            color: var(--light-text);
+        }
+        
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: var(--primary);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            background-color: #ffebee;
+            color: var(--danger);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            .risk-selector {
+                width: 100%;
+            }
+            
+            .date-range {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">Trading Analytics Dashboard</div>
+            <div class="account-info">
+                <span id="account-name">Loading...</span>
+            </div>
+        </header>
+        
+        <div class="error-message" id="error-message"></div>
+        
+        <div class="controls">
+            <div class="risk-selector">
+                <div class="risk-option active" data-risk="low">Low Risk</div>
+                <div class="risk-option" data-risk="medium">Medium Risk</div>
+                <div class="risk-option" data-risk="high">High Risk</div>
+            </div>
+            
+            <div class="date-range">
+                <input type="date" id="start-date">
+                <span>to</span>
+                <input type="date" id="end-date">
+                <button id="apply-date">Apply</button>
+            </div>
+        </div>
+        
+        <div class="dashboard">
+            <div class="card stat-card">
+                <h3>Account Balance</h3>
+                <div class="stat-value" id="balance">$0.00</div>
+                <div class="stat-label">Current Value</div>
+            </div>
+            
+            <div class="card stat-card">
+                <h3>Total Profit</h3>
+                <div class="stat-value positive" id="profit">$0.00</div>
+                <div class="stat-label">All Time</div>
+            </div>
+            
+            <div class="card stat-card">
+                <h3>Gain %</h3>
+                <div class="stat-value positive" id="gain">0.00%</div>
+                <div class="stat-label">Overall Performance</div>
+            </div>
+            
+            <div class="card stat-card">
+                <h3>Drawdown</h3>
+                <div class="stat-value negative" id="drawdown">0.00%</div>
+                <div class="stat-label">Max Decline</div>
+            </div>
+        </div>
+        
+        <div class="dashboard">
+            <div class="card">
+                <h3>Performance History</h3>
+                <div class="chart-container">
+                    <canvas id="performance-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>Account Statistics</h3>
+                <table class="performance-table">
+                    <tr>
+                        <td>Profitability %</td>
+                        <td id="profitability">0.00%</td>
+                    </tr>
+                    <tr>
+                        <td>Average Monthly Return</td>
+                        <td id="avg-monthly-return">0.00%</td>
+                    </tr>
+                    <tr>
+                        <td>Total Trades</td>
+                        <td id="total-trades">0</td>
+                    </tr>
+                    <tr>
+                        <td>Average Trade Duration</td>
+                        <td id="avg-trade-duration">0 days</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3>Recent Trades</h3>
+            <div class="loading" id="trades-loading">
+                <div class="spinner"></div>
+                <span>Loading trade history...</span>
+            </div>
+            <table class="performance-table" id="trades-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Symbol</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Price</th>
+                        <th>Profit/Loss</th>
+                    </tr>
+                </thead>
+                <tbody id="trades-body">
+                    <!-- Trade data will be populated here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // API Configuration
+        const API_BASE_URL = 'http://localhost:3000/api'; // Update with your backend URL
+        
+        // Global variables
+        let currentRiskProfile = 'low';
+        let performanceChart = null;
+        
+        // DOM Elements
+        const errorMessage = document.getElementById('error-message');
+        const riskOptions = document.querySelectorAll('.risk-option');
+        const applyDateBtn = document.getElementById('apply-date');
+        const startDateInput = document.getElementById('start-date');
+        const endDateInput = document.getElementById('end-date');
+        
+        // Set default date range (last 30 days)
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 30);
+        
+        startDateInput.value = formatDate(startDate);
+        endDateInput.value = formatDate(endDate);
+        
+        // Event Listeners
+        riskOptions.forEach(option => {
+            option.addEventListener('click', function() {
+                riskOptions.forEach(opt => opt.classList.remove('active'));
+                this.classList.add('active');
+                currentRiskProfile = this.getAttribute('data-risk');
+                loadDashboardData();
+            });
+        });
+        
+        applyDateBtn.addEventListener('click', function() {
+            loadDashboardData();
+        });
+        
+        // Format date as YYYY-MM-DD
+        function formatDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+        
+        // Show error message
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+        
+        // Hide error message
+        function hideError() {
+            errorMessage.style.display = 'none';
+        }
+        
+        // Fetch data from backend API
+        async function fetchData(endpoint) {
+            try {
+                const response = await fetch(`${API_BASE_URL}${endpoint}`);
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.status}`);
+                }
+                return await response.json();
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                showError('Failed to load data. Please check if the backend server is running.');
+                return null;
+            }
+        }
+        
+        // Load all dashboard data
+        async function loadDashboardData() {
+            hideError();
+            
+            // Show loading states
+            document.querySelectorAll('.stat-value').forEach(el => {
+                el.textContent = 'Loading...';
+            });
+            
+            document.getElementById('trades-loading').style.display = 'flex';
+            document.getElementById('trades-table').style.display = 'none';
+            
+            // Get date range
+            const startDate = startDateInput.value;
+            const endDate = endDateInput.value;
+            
+            // Fetch account summary
+            const summary = await fetchData(`/summary/${currentRiskProfile}?startDate=${startDate}&endDate=${endDate}`);
+            if (summary) {
+                updateSummaryData(summary);
+            }
+            
+            // Fetch performance history
+            const performance = await fetchData(`/performance/${currentRiskProfile}?startDate=${startDate}&endDate=${endDate}`);
+            if (performance) {
+                updatePerformanceChart(performance);
+            }
+            
+            // Fetch trade history
+            const trades = await fetchData(`/trades/${currentRiskProfile}?startDate=${startDate}&endDate=${endDate}`);
+            if (trades) {
+                updateTradeHistory(trades);
+            }
+        }
+        
+        // Update summary data in the UI
+        function updateSummaryData(data) {
+            document.getElementById('account-name').textContent = `${currentRiskProfile.charAt(0).toUpperCase() + currentRiskProfile.slice(1)} Risk Account`;
+            document.getElementById('balance').textContent = `$${data.balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('profit').textContent = `$${data.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('gain').textContent = `${data.gainPercent.toFixed(2)}%`;
+            document.getElementById('drawdown').textContent = `${data.drawdown.toFixed(2)}%`;
+            document.getElementById('profitability').textContent = `${data.profitability.toFixed(2)}%`;
+            document.getElementById('avg-monthly-return').textContent = `${data.avgMonthlyReturn.toFixed(2)}%`;
+            document.getElementById('total-trades').textContent = data.totalTrades.toLocaleString();
+            document.getElementById('avg-trade-duration').textContent = `${data.avgTradeDuration} days`;
+        }
+        
+        // Update performance chart
+        function updatePerformanceChart(performanceData) {
+            const ctx = document.getElementById('performance-chart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (performanceChart) {
+                performanceChart.destroy();
+            }
+            
+            // Create new chart
+            performanceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: performanceData.dates,
+                    datasets: [{
+                        label: 'Account Balance',
+                        data: performanceData.balances,
+                        borderColor: '#2962ff',
+                        backgroundColor: 'rgba(41, 98, 255, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return `Balance: $${context.raw.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Update trade history table
+        function updateTradeHistory(trades) {
+            const tradesBody = document.getElementById('trades-body');
+            tradesBody.innerHTML = '';
+            
+            if (trades.length === 0) {
+                tradesBody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No trades found for the selected period</td></tr>';
+            } else {
+                trades.forEach(trade => {
+                    const row = document.createElement('tr');
+                    
+                    // Format date
+                    const tradeDate = new Date(trade.date);
+                    const formattedDate = tradeDate.toLocaleDateString();
+                    
+                    // Determine profit/loss class
+                    const pnlClass = trade.profitLoss >= 0 ? 'positive' : 'negative';
+                    const pnlSign = trade.profitLoss >= 0 ? '+' : '';
+                    
+                    row.innerHTML = `
+                        <td>${formattedDate}</td>
+                        <td>${trade.symbol}</td>
+                        <td>${trade.type}</td>
+                        <td>${trade.size}</td>
+                        <td>${trade.price.toFixed(5)}</td>
+                        <td class="${pnlClass}">${pnlSign}$${trade.profitLoss.toFixed(2)}</td>
+                    `;
+                    
+                    tradesBody.appendChild(row);
+                });
+            }
+            
+            // Hide loading and show table
+            document.getElementById('trades-loading').style.display = 'none';
+            document.getElementById('trades-table').style.display = 'table';
+        }
+        
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardData();
+        });
+        
+        // Mock data for demonstration (remove when backend is ready)
+        // This simulates API responses for testing the frontend
+        function mockApiResponse(endpoint) {
+            if (endpoint.includes('/summary/')) {
+                return {
+                    balance: 15432.67,
+                    totalProfit: 2432.67,
+                    gainPercent: 18.72,
+                    drawdown: 5.43,
+                    profitability: 68.5,
+                    avgMonthlyReturn: 3.2,
+                    totalTrades: 124,
+                    avgTradeDuration: 2.7
+                };
+            } else if (endpoint.includes('/performance/')) {
+                // Generate mock performance data
+                const dates = [];
+                const balances = [];
+                let balance = 13000;
+                
+                for (let i = 30; i >= 0; i--) {
+                    const date = new Date();
+                    date.setDate(date.getDate() - i);
+                    dates.push(formatDate(date));
+                    
+                    // Random walk for balance
+                    balance += (Math.random() - 0.45) * 200;
+                    balances.push(Math.max(balance, 12000));
+                }
+                
+                return {
+                    dates: dates,
+                    balances: balances
+                };
+            } else if (endpoint.includes('/trades/')) {
+                // Generate mock trade data
+                const trades = [];
+                const symbols = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD'];
+                const types = ['BUY', 'SELL'];
+                
+                for (let i = 0; i < 20; i++) {
+                    const date = new Date();
+                    date.setDate(date.getDate() - Math.floor(Math.random() * 30));
+                    
+                    trades.push({
+                        date: date.toISOString(),
+                        symbol: symbols[Math.floor(Math.random() * symbols.length)],
+                        type: types[Math.floor(Math.random() * types.length)],
+                        size: Math.floor(Math.random() * 5) + 0.1,
+                        price: 1.0 + Math.random() * 0.5,
+                        profitLoss: (Math.random() - 0.5) * 200
+                    });
+                }
+                
+                // Sort by date descending
+                trades.sort((a, b) => new Date(b.date) - new Date(a.date));
+                
+                return trades;
+            }
+            
+            return null;
+        }
+        
+        // Override fetchData for demo purposes (remove when backend is ready)
+        const originalFetchData = fetchData;
+        window.fetchData = async function(endpoint) {
+            // Uncomment the line below to use the real API when available
+            // return await originalFetchData(endpoint);
+            
+            // Simulate API delay
+            await new Promise(resolve => setTimeout(resolve, 800));
+            
+            // Return mock data
+            return mockApiResponse(endpoint);
+        };
+    </script>
+</body>
+</html>
